@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora</title>
+<style>
+  :root[data-tema="escuro"] {
+    --bg1: #1e1e2f; --bg2: #2d2d44; --calc: #11111b;
+    --tecla: #2a2a3d; --fn: #4a4a66; --texto: #ffffff; --sec: #888888;
+    --sombra: rgba(0,0,0,.5); --painel: #1a1a29;
+  }
+  :root[data-tema="claro"] {
+    --bg1: #e9eef5; --bg2: #cfd9e8; --calc: #ffffff;
+    --tecla: #eceff4; --fn: #cbd3df; --texto: #1b1b27; --sec: #6b7280;
+    --sombra: rgba(0,0,0,.15); --painel: #f3f5f9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+  body {
+    min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    transition: background .3s;
+  }
+  .calc {
+    width: 320px; background: var(--calc); border-radius: 20px; padding: 20px;
+    box-shadow: 0 10px 30px var(--sombra); transition: background .3s;
+    position: relative; overflow: hidden;
+  }
+  .topo { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .topo button {
+    width: 44px; height: 44px; font-size: 20px; border-radius: 50%;
+    background: var(--tecla); color: var(--texto);
+  }
+  .historico { height: 22px; text-align: right; color: var(--sec); font-size: 14px; overflow: hidden; }
+  .visor {
+    height: 60px; text-align: right; color: var(--texto); font-size: 36px;
+    overflow-x: auto; white-space: nowrap; margin-bottom: 15px;
+  }
+  .teclas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  button {
+    height: 60px; border: none; border-radius: 12px; font-size: 20px;
+    background: var(--tecla); color: var(--texto); cursor: pointer; transition: .15s;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: scale(.94); }
+  button.pressionada { filter: brightness(1.5); transform: scale(.94); }
+  button:focus-visible { outline: 2px solid #2ec4b6; outline-offset: 2px; }
+  .op { background: #ff9f1c; color: #fff; }
+  .fn { background: var(--fn); }
+  .igual { background: #2ec4b6; color: #fff; grid-row: span 2; height: auto; }
+  .zero { grid-column: span 2; }
+
+  .painel {
+    position: absolute; inset: 0; background: var(--painel); padding: 20px;
+    display: flex; flex-direction: column; transform: translateY(100%);
+    transition: transform .3s; z-index: 10;
+  }
+  .painel.aberto { transform: translateY(0); }
+  .painel-topo {
+    display: flex; justify-content: space-between; align-items: center;
+    color: var(--texto); margin-bottom: 12px; font-size: 18px; font-weight: bold;
+  }
+  .painel-topo button { height: 36px; width: 36px; font-size: 16px; border-radius: 50%; }
+  .lista { flex: 1; overflow-y: auto; list-style: none; }
+  .lista li {
+    padding: 10px; border-radius: 10px; margin-bottom: 8px; cursor: pointer;
+    background: var(--tecla); color: var(--texto); text-align: right;
+  }
+  .lista li small { display: block; color: var(--sec); font-size: 13px; }
+  .lista li strong { font-size: 20px; }
+  .vazio { color: var(--sec); text-align: center; margin-top: 40px; }
+  .limpar-hist { margin-top: 10px; height: 44px; background: #e63946; color: #fff; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="topo">
+    <button onclick="abrirHistorico()" aria-label="Histórico" title="Histórico (H)">🕘</button>
+    <button id="btnSom" onclick="alternarSom()" aria-label="Ligar ou desligar som" title="Som">🔊</button>
+    <button id="btnTema" onclick="alternarTema()" aria-label="Alternar tema" title="Tema (T)">🌙</button>
+  </div>
+  <div class="historico" id="historico"></div>
+  <div class="visor" id="visor">0</div>
+  <div class="teclas">
+    <button class="fn" onclick="limpar()">C</button>
+    <button class="fn" onclick="apagar()">⌫</button>
+    <button class="fn" onclick="porcentagem()">%</button>
+    <button class="op" onclick="operador('÷')">÷</button>
+
+    <button onclick="numero('7')">7</button>
+    <button onclick="numero('8')">8</button>
+    <button onclick="numero('9')">9</button>
+    <button class="op" onclick="operador('×')">×</button>
+
+    <button onclick="numero('4')">4</button>
+    <button onclick="numero('5')">5</button>
+    <button onclick="numero('6')">6</button>
+    <button class="op" onclick="operador('-')">−</button>
+
+    <button onclick="numero('1')">1</button>
+    <button onclick="numero('2')">2</button>
+    <button onclick="numero('3')">3</button>
+    <button class="op" onclick="operador('+')">+</button>
+
+    <button class="zero" onclick="numero('0')">0</button>
+    <button onclick="numero(',')">,</button>
+    <button class="igual" onclick="calcular()">=</button>
+  </div>
+
+  <div class="painel" id="painel">
+    <div class="painel-topo">
+      <span>Histórico</span>
+      <button onclick="fecharHistorico()" aria-label="Fechar">✕</button>
+    </div>
+    <ul class="lista" id="lista"></ul>
+    <button class="limpar-hist" onclick="limparHistorico()">Limpar histórico</button>
+  </div>
+</div>
+
+<script>
+  // ---- Tema ----
+  const raiz = document.documentElement;
+  const btnTema = document.getElementById('btnTema');
+
+  function aplicarTema(t) {
+    raiz.setAttribute('data-tema', t);
+    btnTema.textContent = t === 'escuro' ? '☀️' : '🌙';
+    localStorage.setItem('tema', t);
+  }
+  function alternarTema() {
+    aplicarTema(raiz.getAttribute('data-tema') === 'escuro' ? 'claro' : 'escuro');
+  }
+  aplicarTema(
+    localStorage.getItem('tema') ||
+    (window.matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro')
+  );
+
+  // ---- Som de clique ----
+  let somLigado = localStorage.getItem('som') !== 'off';
+  let audioCtx = null;
+  const btnSom = document.getElementById('btnSom');
+  btnSom.textContent = somLigado ? '🔊' : '🔇';
+
+  function tocarClique(tipo = 'normal') {
+    if (!somLigado) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const freq = { normal: 700, op: 900, igual: 1100, limpar: 450 }[tipo] || 700;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const ganho = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.6, t + 0.05);
+      ganho.gain.setValueAtTime(0.15, t);
+      ganho.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+
+      osc.connect(ganho).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.07);
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+
+  function alternarSom() {
+    somLigado = !somLigado;
+    localStorage.setItem('som', somLigado ? 'on' : 'off');
+    btnSom.textContent = somLigado ? '🔊' : '🔇';
+    tocarClique('normal');
+  }
+
+  function tipoDoBotao(b) {
+    if (b.classList.contains('igual')) return 'igual';
+    if (b.classList.contains('op')) return 'op';
+    if (b.classList.contains('fn')) return 'limpar';
+    return 'normal';
+  }
+
+  document.querySelector('.teclas').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button');
+    if (b) tocarClique(tipoDoBotao(b));
+  });
+
+  // ---- Histórico ----
+  const MAX_HIST = 20;
+  const painel = document.getElementById('painel');
+  const lista = document.getElementById('lista');
+  let historico = [];
+  try { historico = JSON.parse(localStorage.getItem('historico')) || []; } catch (e) {}
+
+  function salvarHistorico(expressao, resultado) {
+    historico.unshift({ expressao, resultado });
+    historico = historico.slice(0, MAX_HIST);
+    localStorage.setItem('historico', JSON.stringify(historico));
+    renderHistorico();
+  }
+
+  function renderHistorico() {
+    lista.innerHTML = '';
+    if (!historico.length) {
+      lista.innerHTML = '<p class="vazio">Nenhum cálculo ainda.</p>';
+      return;
+    }
+    historico.forEach(item => {
+      const li = document.createElement('li');
+      const small = document.createElement('small');
+      small.textContent = item.expressao;
+      const strong = document.createElement('strong');
+      strong.textContent = item.resultado;
+      li.append(small, strong);
+      li.onclick = () => {
+        atual = item.resultado; reiniciar = true; op = null;
+        hist.textContent = item.expressao;
+        atualizar(); fecharHistorico();
+      };
+      lista.appendChild(li);
+    });
+  }
+
+  function abrirHistorico() { painel.classList.add('aberto'); }
+  function fecharHistorico() { painel.classList.remove('aberto'); }
+  function limparHistorico() {
+    historico = [];
+    localStorage.removeItem('historico');
+    renderHistorico();
+  }
+
+  // ---- Calculadora ----
+  let atual = '0', anterior = '', op = null, reiniciar = false;
+  const visor = document.getElementById('visor');
+  const hist = document.getElementById('historico');
+
+  const atualizar = () => visor.textContent = atual;
+  const paraNum = s => parseFloat(String(s).replace(',', '.'));
+  const paraTxt = n => String(parseFloat(n.toFixed(10))).replace('.', ',');
+
+  function numero(n) {
+    if (reiniciar) { atual = '0'; reiniciar = false; }
+    if (n === ',' && atual.includes(',')) return;
+    atual = (atual === '0' && n !== ',') ? n : atual + n;
+    atualizar();
+  }
+
+  function operador(o) {
+    if (atual === 'Erro') return;
+    if (op && !reiniciar) calcular();
+    op = o; anterior = atual; reiniciar = true;
+    hist.textContent = anterior + ' ' + o;
+  }
+
+  function calcular() {
+    if (!op) return;
+    const a = paraNum(anterior), b = paraNum(atual);
+    let r;
+    switch (op) {
+      case '+': r = a + b; break;
+      case '-': r = a - b; break;
+      case '×': r = a * b; break;
+      case '÷':
+        if (b === 0) { atual = 'Erro'; hist.textContent = ''; op = null; reiniciar = true; atualizar(); return; }
+        r = a / b; break;
+    }
+    const expressao = `${anterior} ${op} ${atual} =`;
+    hist.textContent = expressao;
+    atual = paraTxt(r);
+    salvarHistorico(expressao, atual);
+    op = null; reiniciar = true;
+    atualizar();
+  }
+
+  function limpar() { atual = '0'; anterior = ''; op = null; reiniciar = false; hist.textContent = ''; atualizar(); }
+
+  function apagar() {
+    if (reiniciar) return;
+    atual = atual.length > 1 ? atual.slice(0, -1) : '0';
+    atualizar();
+  }
+
+  function porcentagem() {
+    if (atual === 'Erro') return;
+    atual = paraTxt(paraNum(atual) / 100);
+    atualizar();
+  }
+
+  // ---- Teclado físico ----
+  const MAPA_LABEL = { '*': '×', '/': '÷', '-': '−', 'Backspace': '⌫', 'Delete': 'C', 'Escape': 'C', 'Enter': '=', '=': '=', '%': '%', ',': ',', '.': ',' };
+
+  function destacarTecla(k) {
+    const label = MAPA_LABEL[k] || k;
+    const btn = [...document.querySelectorAll('.teclas button')]
+      .find(b => b.textContent.trim() === label);
+    if (!btn) return;
+    btn.classList.add('pressionada');
+    tocarClique(tipoDoBotao(btn));
+    setTimeout(() => btn.classList.remove('pressionada'), 120);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const k = e.key;
+    const aberto = painel.classList.contains('aberto');
+
+    if (k === 'Escape') {
+      aberto ? fecharHistorico() : (limpar(), destacarTecla(k));
+      return;
+    }
+    if (k === 'h' || k === 'H') { aberto ? fecharHistorico() : abrirHistorico(); return; }
+    if (k === 't' || k === 'T') { alternarTema(); return; }
+    if (aberto) return;
+
+    let tratada = true;
+    if (/^\d$/.test(k)) numero(k);
+    else if (k === ',' || k === '.') numero(',');
+    else if (k === '+') operador('+');
+    else if (k === '-') operador('-');
+    else if (k === '*' || k === 'x' || k === 'X') operador('×');
+    else if (k === '/') operador('÷');
+    else if (k === '%') porcentagem();
+    else if (k === 'Enter' || k === '=') calcular();
+    else if (k === 'Backspace') apagar();
+    else if (k === 'Delete') limpar();
+    else tratada = false;
+
+    if (tratada) {
+      e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
+      destacarTecla(k === 'x' || k === 'X' ? '*' : k);
+    }
+  });
+
+  renderHistorico();
+</script>
+</body>
+</html>
